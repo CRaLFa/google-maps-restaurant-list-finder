@@ -19,3 +19,5 @@ test-*.tsv
 # Slidev
 slides/node_modules/
 slides/dist/
+
+/data/
