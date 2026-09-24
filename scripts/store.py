@@ -75,8 +75,6 @@ def build(name, url, loc, lat=None, lng=None):
         "loc": loc,
         "pref": pref_of(loc),
         "url": url,
-        # 現状フォローを端末に残しているのはトップリストだけ。
-        "followed": kind == "トップリスト",
         "updatedAt": firestore.SERVER_TIMESTAMP,
     }
     # 座標はエリア単位の値で、片方だけ入っている状態に意味が無い。
@@ -92,7 +90,7 @@ def build(name, url, loc, lat=None, lng=None):
 def upsert(docs, batch_size=400):
     """lists へ upsert する。docs は (doc_id, フィールド辞書) の列。
 
-    merge=True なので、座標だけ・followed だけといった部分更新もできる。
+    merge=True なので、座標だけといった部分更新もできる。
     Firestore のバッチ上限は 500 なので余裕を持って刻む。
     """
     n = 0
@@ -111,16 +109,6 @@ def upsert(docs, batch_size=400):
 def all_lists():
     """lists 全件を辞書のリストで返す。数百件なので一括で読む。"""
     return [d.to_dict() | {"id": d.id} for d in db().collection(LISTS).stream()]
-
-
-def set_followed(name, locs, followed):
-    """同名リストの followed を更新する。更新件数を返す。
-
-    端末の UI 上は同名の区を見分けられないため、所在地の候補をまとめて受ける。
-    """
-    return upsert((doc_id(loc, name),
-                   {"followed": followed, "updatedAt": firestore.SERVER_TIMESTAMP})
-                  for loc in locs)
 
 
 def update_coords(loc, area, lat, lng):
@@ -161,8 +149,7 @@ if __name__ == "__main__":
 
     d = build("渋谷: トップリスト", "https://maps.app.goo.gl/x", "東京都渋谷区", 35.66, 139.7)
     assert (d["area"], d["kind"], d["pref"]) == ("渋谷", "トップリスト", "東京都")
-    assert d["followed"] and d["lat"] == 35.66
-    assert not build("渋谷: トレンド", "u", "東京都渋谷区")["followed"]
+    assert d["lat"] == 35.66
     assert "lat" not in build("渋谷: トレンド", "u", "東京都渋谷区")
 
     # 緯度と経度は両方揃っているか、両方無いかのどちらかしか許さない。

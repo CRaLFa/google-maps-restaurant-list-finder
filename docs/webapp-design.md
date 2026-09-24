@@ -106,7 +106,6 @@ curl で取得した HTML 内にも座標が 1 組だけ埋まっているが、
 | `pref` | string | 都道府県。`loc` から導出して非正規化 |
 | `url` | string | 共有 URL |
 | `lat` / `lng` | number | エリア代表座標。同一エリアの 3 リストで同じ値 |
-| `followed` | bool | 端末にフォローを残しているか (現状トップリストのみ true) |
 | `updatedAt` | timestamp | 最終更新 |
 
 ドキュメント ID は `{loc}|{name}` の決定論的な値にする。
