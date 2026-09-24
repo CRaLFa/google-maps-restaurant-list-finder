@@ -200,9 +200,9 @@ Web 版の DevTools コンソールで抽出する方式も試したが、一度
   エリア検索から未フォローのリストを開いて共有 URL を取得する。
   フォロー (保存) するのはトップリストのみ。
   `SEED=data/seed.tsv` を渡すと、まだ 1 件も無い新規エリアも対象にできる。
-- [`scripts/collect/delete_lists.py`](../scripts/collect/delete_lists.py) — 「〇〇: トップリスト」は残し、それ以外を一括削除 (フォロー解除) する。
+- [`scripts/collect/delete_lists.py`](../scripts/collect/delete_lists.py) — 親エリアのリストを保存済みの子エリアから保存を外す (トレンド / 地元で人気 を保存済みのエリアは除く)。
   **端末側の削除は不可逆。**
-  Firestore のドキュメントは消さず `followed` を false にするので、共有 URL からの再フォローで復元できる。
+  Firestore には触らないので、共有 URL からの再フォローで復元できる。
 - [`scripts/collect/fetch_coords.py`](../scripts/collect/fetch_coords.py) — **adb 不要。**
   エリアごとの代表 URL (トップリスト優先) を PC のブラウザで開き、リダイレクト後の URL から地図の中心座標を読んで、
   同一エリアの全リストの `lat` / `lng` を更新する。
