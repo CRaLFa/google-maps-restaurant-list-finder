@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Google マップ レストランリスト検索</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<meta name="description" content="Google マップ公式のエリア別レストランリスト (「渋谷: トップリスト」等) を地図から探せる。日本国内のみ。">
+<meta name="description" content="Google マップ公式のエリア別レストランリスト (「渋谷: トップリスト」等) を地図から探せる。日本国内と台湾。">
 <!-- OGP。og:url と og:image は絶対 URL でないとクローラが解決しないため、公開 URL を直書きしている。
 カスタムドメインを当てるときはこの 2 行を直すこと (README の URL も同様)。 -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://google-maps-restaurant-list-finder-bxnbzgrdda-an.a.run.app/">
 <meta property="og:title" content="Google マップ レストランリスト検索">
-<meta property="og:description" content="公式のエリア別レストランリストを地図から探す。日本国内のエリアを収録。">
+<meta property="og:description" content="公式のエリア別レストランリストを地図から探す。日本国内と台湾のエリアを収録。">
 <meta property="og:image" content="https://google-maps-restaurant-list-finder-bxnbzgrdda-an.a.run.app/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <!-- クラスレス版 (pico.classless.css) ではなく通常版を使う。
@@ -264,7 +264,7 @@
   <article>
     <h2>このページについて</h2>
     <p>Google マップ公式のエリア別レストランリスト (「渋谷: トップリスト」等) を、地図から探せるようにしたページです。
-      対象は<b>日本国内のみ</b>で、現在 <span id="about-count">-</span>を収録しています。</p>
+      対象は<b>日本国内と台湾</b>で、現在 <span id="about-count">-</span>を収録しています。</p>
 
     <h3>レストランリストとは</h3>
     <p>Google マップがエリアごとに用意している公式のおすすめレストラン一覧です。
@@ -304,8 +304,9 @@
     <h3>注意</h3>
     <p>集めているのは <b>Google マップ上の公式リストへの共有 URL</b> であって、リスト内のスポットの情報ではありません。
       リストの中身は共有 URL を開いて Google マップ上でご覧ください。</p>
-    <p>収録範囲は日本国内に限っています。
-      エリアの階層は 都道府県 ▶ 市区 ▶ エリア という日本の住所の形を前提にしています。</p>
+    <p>収録範囲は日本国内と台湾に限っています。
+      エリアの階層は 都道府県 ▶ 市区 ▶ エリア という日本の住所の形を前提にしており、台湾は都道府県の位置に「台湾」を置いています。
+      漏れの報告は日本国内のエリアのみ受け付けています。</p>
 
     <h3>利用規約</h3>
     <p>このページは Google マップの機能とコンテンツを利用しています。
@@ -367,7 +368,8 @@ async function start(cfg) {
   const { Map, InfoWindow } = await google.maps.importLibrary("maps");
   const { AdvancedMarkerElement } = await google.maps.importLibrary("marker");
   map = new Map(document.getElementById("map"), {
-    center: { lat: 37.5, lng: 137.5 },
+    // 北海道から台湾 (北緯 22.7 度の高雄) までが収まるよう南西に寄せている。
+    center: { lat: 34, lng: 133 },
     zoom: 5,
     mapId: cfg.mapId,
     // ブラウザのダークモード設定に地図を合わせる。

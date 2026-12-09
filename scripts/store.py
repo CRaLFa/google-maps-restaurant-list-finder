@@ -22,7 +22,8 @@ LISTS = "lists"
 
 # 所在地の先頭から都道府県を切り出す。
 # 「県」は 2〜3 文字 (神奈川県・和歌山県・鹿児島県) なので最短一致にする。
-PREF_RE = re.compile(r"^(北海道|東京都|大阪府|京都府|.{2,3}?県)")
+# 海外は locations.REGIONS の国・地域を都道府県の位置に置く。
+PREF_RE = re.compile(r"^(北海道|東京都|大阪府|京都府|台湾|.{2,3}?県)")
 
 _db = None
 
@@ -130,6 +131,7 @@ if __name__ == "__main__":
     assert pref_of("和歌山県和歌山市") == "和歌山県"
     assert pref_of("京都府京都市北区") == "京都府"
     assert pref_of("北海道") == "北海道"
+    assert pref_of("台湾台北") == "台湾"
     for bad in ("", None, "渋谷区"):
         try:
             pref_of(bad)
