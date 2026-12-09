@@ -188,7 +188,7 @@ Go の buildpack はリポジトリ直下の main パッケージを探すが、
 新しいエリアを足すときにしか動かさず、日常的に触るのは Web アプリの方だから。
 `scripts/` 直下に残しているのは、どこからでも import される共通モジュール (`store.py` / `locations.py`) だけ。
 
-4 本のうち 3 本は実機の Google マップアプリを adb + uiautomator で自動操作する。
+5 本のうち 4 本は実機の Google マップアプリを adb + uiautomator で自動操作する。
 Web 版の DevTools コンソールで抽出する方式も試したが、一度に数十件しか描画されず全件取得できないため廃止した。
 残る `fetch_coords.py` は端末ではなく PC のブラウザを使う。
 
@@ -208,6 +208,9 @@ Web 版の DevTools コンソールで抽出する方式も試したが、一度
   同一エリアの全リストの `lat` / `lng` を更新する。
   座標が入っているエリアはスキップするため resume-safe。
   [agent-browser](https://www.npmjs.com/package/agent-browser) が必要。
+- [`scripts/collect/screen.py`](../scripts/collect/screen.py) — 端末を 1 手ずつ動かして画面をダンプし、開いているリストを記録する。
+  `fetch_missing_lists.py` で開けないエリア (台湾など) を手で辿るときに使う。
+  手順は [`.claude/skills/find-area-lists/SKILL.md`](../.claude/skills/find-area-lists/SKILL.md) にある。
 - [`scripts/locations.py`](../scripts/locations.py) — エリア名から所在地を決める対応表。
   **新しいエリアを収集する前にここを更新する。**
   更新しないと収集スクリプトがそのリストを記録できない。
