@@ -26,6 +26,7 @@ curl では書き換え前の HTML しか取れないため、agent-browser で�
 
 1 エリア取るごとに書き込む resume-safe な作り。
 lat が既に入っているエリアはスキップするので、中断しても再実行すれば続きから走る。
+座標のあるリストと無いリストが混じるエリア (座標を取った後でリストを足した場合) は、ブラウザを開かずに同じエリアの座標を写す。
 
 リポジトリのルートから実行する想定 (例: `python3 scripts/collect/fetch_coords.py`)。
 認証は `gcloud auth application-default login` で足りる。
@@ -137,23 +138,35 @@ def main() -> None:
     only = {sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--only" and i + 1 < len(sys.argv)}
 
     # エリアの代表 URL。トップリストがあればそれを、無ければ最初に見つかった 1 件を使う。
-    # 併せて、既に座標が入っているエリアを取得済みとして拾う。
+    # 併せて、既に座標が入っているエリアとその座標、座標の無いリストを持つエリアを拾う。
     areas: dict[tuple[str, str], str] = {}
-    done = set()
+    coords: dict[tuple[str, str], tuple[float, float]] = {}
+    missing = set()
     for r in store.all_lists():
         key = (r["area"], r["loc"])
         if r.get("lat") is not None:
-            done.add(key)
+            coords[key] = (r["lat"], r["lng"])
+        else:
+            missing.add(key)
         if not r.get("url"):
             continue
         if r["kind"] == "トップリスト" or key not in areas:
             areas[key] = r["url"]
 
-    todo = [(k, u) for k, u in areas.items() if force or k not in done]
+    # 座標を取った後で同じエリアにリストを足すと、そのリストだけ座標が無いまま残る。
+    # 座標はエリア単位の値なので、ブラウザを開かずに同じエリアの座標を写す。
+    if not force:
+        for area, loc in sorted(missing & coords.keys()):
+            if only and area not in only:
+                continue
+            n = 0 if dry else store.update_coords(loc, area, *coords[(area, loc)])
+            print(f"座標を写した: {loc} / {area} ({n} 件更新)", flush=True)
+
+    todo = [(k, u) for k, u in areas.items() if force or k not in coords]
     if only:
         todo = [(k, u) for k, u in todo if k[0] in only]
     mode = " ".join(filter(None, ["--force" if force else "", "--dry-run" if dry else ""]))
-    print(f"全 {len(areas)} エリア / 取得済み {len(done)} / 今回 {len(todo)} {mode}".rstrip(), flush=True)
+    print(f"全 {len(areas)} エリア / 取得済み {len(coords)} / 今回 {len(todo)} {mode}".rstrip(), flush=True)
     if not todo:
         return
 
