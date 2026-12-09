@@ -252,11 +252,16 @@ def main():
     attempts = {}
     unresolved = []
     stable = 0
+    prev_names = None
     got = 0
     for _loop in range(20000):
         xml = dump()
         items = list_options(xml)
         if not items:
+            # 取得済みを読み飛ばしている最中に項目が消えたら、リストの下の「付近の保存した場所」等まで来たということ。
+            if prev_names:
+                log("最下部に到達")
+                break
             if not ensure_list_screen():
                 log("リスト画面を復元できないため終了")
                 break
@@ -265,15 +270,20 @@ def main():
         todo = [(n, p) for n, p in items if n not in done and attempts.get(n, 0) < 2]
         if not todo:
             # 見えている範囲は処理済み。スクロールして次へ。
-            swipe(540, 1900, 540, 1300, 800)
-            time.sleep(1)
-            stable += 1
-            if stable >= 6:
+            # 取得済みの画面が続いた回数で端を判定すると、取得済みが大半のとき途中で止まる。
+            # スクロールしても見えるリストが変わらなくなったら端とみなす。
+            names = [n for n, _ in items]
+            stable = stable + 1 if names == prev_names else 0
+            prev_names = names
+            if stable >= 2:
                 log("最下部に到達")
                 break
+            swipe(540, 1900, 540, 1300, 800)
+            time.sleep(1)
             continue
 
         stable = 0
+        prev_names = None
         name, pt = todo[0]
         attempts[name] = attempts.get(name, 0) + 1
         url, reason = get_share_url(pt, urls_seen)
