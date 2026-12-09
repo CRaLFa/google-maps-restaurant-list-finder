@@ -22,22 +22,37 @@ for (const line of fs.readFileSync("cmd/server/muni-order.txt", "utf8").trim().s
   if (!(path in order)) order[path] = +code;   // 同名パスはコードの小さい方を採る
 }
 
-// data/archive/ の TSV から /api/lists 相当の行を組み立てる。
-// 正データは Firestore だが、こちらは移行時点で凍結されているぶん
-// 期待値を固定できるので、階層のフィクスチャとしてはむしろ都合が良い。
-const PREF = /^(北海道|東京都|大阪府|京都府|.{2,3}?県)/;
-const coords = new Map();
-for (const line of fs.readFileSync("data/archive/coords.tsv", "utf8").trim().split("\n")) {
-  const [area, pref, lat, lng] = line.split("\t");
-  coords.set(pref + "|" + area, { lat: +lat, lng: +lng });
-}
-const rows = fs.readFileSync("data/archive/share-urls.tsv", "utf8").trim().split("\n").map(line => {
-  const [name, url, loc = ""] = line.split("\t");
-  const [area, kind] = name.split(": ");
-  const pref = (PREF.exec(loc) || PREF.exec(name) || [""])[0];
-  const c = coords.get(pref + "|" + area) || { lat: 0, lng: 0 };
-  return { name, area, kind, loc: loc || pref, pref, url, lat: c.lat, lng: c.lng };
-});
+// /api/lists 相当の行をフィクスチャとして埋め込む。
+// 実データ (data/) は公開リポジトリに載せないので、検証したい形だけを持つ作り物にしている。
+// 地名と階層は本物だが、座標と URL は並び順を確かめるための作り物。
+// 各行は [エリア名, 所在地, 緯度, リストの種類...]。
+const FIXTURE = [
+  ["札幌市", "北海道", 43.06],
+  ["東京都", "東京都", 35.69],
+  ["東京", "東京都", 35.68],
+  ["中央区", "東京都", 35.67],
+  ["八王子市", "東京都", 35.66],
+  // 種類をわざと崩した順に並べ、トップリスト → 地元で人気 → トレンド に並べ直されるかを見る。
+  ["池袋", "東京都豊島区", 35.73, "トレンド", "トップリスト", "地元で人気"],
+  ["上野", "東京都台東区", 35.71],
+  ["名古屋市", "愛知県", 35.18],
+  ["中区", "愛知県名古屋市", 35.20],
+  ["千種区", "愛知県名古屋市", 35.17],
+  ["名駅", "愛知県名古屋市中村区", 35.15],
+  ["伏見", "愛知県名古屋市中区", 35.172],
+  ["大須", "愛知県名古屋市中区", 35.160],
+  ["栄", "愛知県名古屋市中区", 35.150],
+  ["那覇市", "沖縄県", 26.21],
+  ["新北", "台湾", 25.09],
+  ["台北", "台湾", 25.05],
+  ["西門", "台湾台北", 25.04],
+];
+const PREF = /^(北海道|東京都|大阪府|京都府|台湾|.{2,3}?県)/;
+const rows = FIXTURE.flatMap(([area, loc, lat, ...kinds]) =>
+  (kinds.length ? kinds : ["トップリスト"]).map(kind => ({
+    name: `${area}: ${kind}`, area, kind, loc, pref: PREF.exec(loc)[0],
+    url: "https://example.com/" + encodeURIComponent(area + kind), lat, lng: 135,
+  })));
 
 ctx.buildAreas({ lists: rows, order });
 const roots = ctx.getRoots();
@@ -59,8 +74,8 @@ const total = roots.reduce((s, r) => s + count(r), 0);
 const fail = [];
 const eq = (got, want, what) => { if (got !== want) fail.push(`${what}: ${got} (期待 ${want})`); };
 
-eq(total, 191, "エリア数");
-eq(roots.length, 45, "都道府県数");
+eq(total, FIXTURE.length, "エリア数");
+eq(roots.length, 5, "都道府県・国の数");
 eq(pathOf(roots, "池袋"), "東京都 > 豊島区 > 池袋", "池袋の階層");
 eq(pathOf(roots, "栄"), "愛知県 > 名古屋市 > 中区 > 栄", "栄の階層");
 eq(pathOf(roots, "上野"), "東京都 > 台東区 > 上野", "上野の階層 (台東区はリスト無しの中間ノード)");
@@ -75,10 +90,13 @@ const badOrder = ctx.getAreas().filter(a => {
 });
 eq(badOrder.length, 0, `リストの並び順が崩れているエリア (例: ${badOrder[0]?.area})`);
 eq(roots[0].label, "北海道", "先頭の都道府県");
-eq(roots.at(-1).label, "沖縄県", "末尾の都道府県");
+// 台湾は全国地方公共団体コードを持たないので、都道府県の後に並ぶ。
+eq(roots.at(-2).label, "沖縄県", "末尾の都道府県");
+eq(roots.at(-1).label, "台湾", "都道府県の後の国");
+eq(pathOf(roots, "西門"), "台湾 > 台北 > 西門", "西門の階層");
 
 // 都道府県・市区町村は全国地方公共団体コード順。
-// 緯度順なら 八王子市 (35.66) は 中央区 (35.67) より前に来るので、コード順との差がそのまま出る。
+// フィクスチャの緯度は、緯度順に並べるとコード順と食い違うように選んである。
 // 同名の区 (中区・北区) があるのでフルパスで引く。
 const childrenOf = (nodes, path) => {
   for (const n of nodes) {
@@ -88,12 +106,9 @@ const childrenOf = (nodes, path) => {
   }
   return null;
 };
-eq(childrenOf(roots, "東京都").join(" "),
-  "千代田区 中央区 港区 新宿区 文京区 台東区 墨田区 江東区 品川区 目黒区 大田区 世田谷区 渋谷区 "
-  + "中野区 杉並区 豊島区 北区 荒川区 板橋区 練馬区 足立区 葛飾区 江戸川区 八王子市 立川市 "
-  + "武蔵野市 調布市 町田市 多摩市 東京",
+eq(childrenOf(roots, "東京都").join(" "), "中央区 台東区 豊島区 八王子市 東京",
   "東京都の子 (特別区 → 市 のコード順、表に無い 東京 は末尾)");
-eq(childrenOf(roots, "愛知県名古屋市").join(" "), "千種区 東区 中村区 中区 昭和区 天白区",
+eq(childrenOf(roots, "愛知県名古屋市").join(" "), "千種区 中村区 中区",
   "名古屋市の子 (政令市の区のコード順)");
 // 表に無い繁華街などのエリアは従来どおり北から南。
 eq(childrenOf(roots, "愛知県名古屋市中区").join(" "), "伏見 大須 栄",
@@ -106,7 +121,7 @@ const extra = { name: "新エリア: トップリスト", area: "新エリア", 
 ctx.buildAreas({ lists: [...rows, extra], order });
 const roots2 = ctx.getRoots();
 eq(roots2[0].label, "北海道", "座標なしエリア混在時の先頭の都道府県");
-eq(roots2.at(-1).label, "沖縄県", "座標なしエリア混在時の末尾の都道府県");
+eq(roots2.at(-2).label, "沖縄県", "座標なしエリア混在時の末尾の都道府県");
 eq(roots2.filter(r => Number.isNaN(r.lat)).length, 0, "代表緯度が NaN になった都道府県");
 
 if (fail.length) {

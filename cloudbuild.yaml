@@ -46,7 +46,7 @@ steps:
         pip install --quiet -r requirements.txt
         python scripts/locations.py
         python scripts/store.py
-        python scripts/restore/import_tsv.py --dry-run
+        # restore/import_tsv.py は data/archive/ の TSV を読むが、data/ は公開リポジトリに載せないので CI では検査しない。
 
   - id: node
     name: node:22-slim
