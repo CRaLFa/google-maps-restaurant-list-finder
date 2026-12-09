@@ -210,7 +210,7 @@ Web 版の DevTools コンソールで抽出する方式も試したが、一度
   [agent-browser](https://www.npmjs.com/package/agent-browser) が必要。
 - [`scripts/collect/screen.py`](../scripts/collect/screen.py) — 端末を 1 手ずつ動かして画面をダンプし、開いているリストを記録する。
   `fetch_missing_lists.py` で開けないエリア (台湾など) を手で辿るときに使う。
-  手順は [`.claude/skills/find-area-lists/SKILL.md`](../.claude/skills/find-area-lists/SKILL.md) にある。
+  カードが出る場所ページの共有 URL を `open` で開き、下に送ってカードを探し、開いたリストを `record` で記録する。
 - [`scripts/locations.py`](../scripts/locations.py) — エリア名から所在地を決める対応表。
   **新しいエリアを収集する前にここを更新する。**
   更新しないと収集スクリプトがそのリストを記録できない。

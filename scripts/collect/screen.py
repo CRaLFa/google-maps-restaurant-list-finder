@@ -1,11 +1,12 @@
 """端末の Google マップを 1 手ずつ動かし、そのたびに画面をダンプする。
 
 自動の収集スクリプトでは開けないエリアのページ (台湾など) を、画面を見ながら手で辿るために使う。
-使い方は .claude/skills/find-area-lists/SKILL.md にある。
+台湾では検索で開くページによってリストのカードが出ないので、カードが出る場所ページの共有 URL を open で開くのが確実。
 
   python3 scripts/collect/screen.py                      # 今の画面をダンプする
   python3 scripts/collect/screen.py geo 25.04,121.56 台北  # その座標を起点に検索する
   python3 scripts/collect/screen.py search 25.13,121.74 基隆  # 検索ボックスに貼り付けて候補を出す
+  python3 scripts/collect/screen.py open https://maps.app.goo.gl/...  # 共有 URL を開く
   python3 scripts/collect/screen.py tap 370 615
   python3 scripts/collect/screen.py swipe 540 2000 540 600  # 縦に送る。横は 900 y 200 y
   python3 scripts/collect/screen.py back | enter
@@ -75,6 +76,9 @@ def main(a):
         time.sleep(2)
         m.key(279)  # KEYCODE_PASTE
         time.sleep(3)
+    elif cmd == "open":
+        view(a[1])  # ユーザーが共有した場所の URL (maps.app.goo.gl) を開く
+        time.sleep(8)
     elif cmd == "tap":
         m.tap((int(a[1]), int(a[2])))
         time.sleep(5)
