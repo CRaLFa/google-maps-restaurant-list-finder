@@ -368,7 +368,7 @@ async function start(cfg) {
   const { Map, InfoWindow } = await google.maps.importLibrary("maps");
   const { AdvancedMarkerElement } = await google.maps.importLibrary("marker");
   map = new Map(document.getElementById("map"), {
-    // 北海道から台湾 (北緯 22.7 度の高雄) までが収まるよう南西に寄せている。
+    // ピンを立てた後で全ピンが収まる範囲に合わせ直す。これはデータが届くまでの仮の表示。
     center: { lat: 34, lng: 133 },
     zoom: 5,
     mapId: cfg.mapId,
@@ -380,10 +380,6 @@ async function start(cfg) {
     fullscreenControl: false,
   });
   infoWindow = new InfoWindow();
-  // スマホ表示ではシートが画面の下側を覆うので、地図の中心がその裏に隠れて北日本しか見えない。
-  // 隠れる分の半分だけ中心を南にずらし、見えている部分の真ん中に日本が来るようにする。
-  // panBy は地図が一度描かれるまで効かないので idle を待つ。
-  google.maps.event.addListenerOnce(map, "idle", () => map.panBy(0, sheetOffsetY()));
 
   buildAreas(await listsP);
   for (const a of areas) {
@@ -398,6 +394,13 @@ async function start(cfg) {
       revealArea(a);
     });
   }
+  // 初期表示は全ピンが収まる範囲にする。縮尺を決め打ちすると、PC に合わせればスマホで北海道と台湾が切れる。
+  // スマホではシートが画面の下側を覆うので、その高さを下の余白にして見えている部分に収める。
+  // 上の余白はピンの高さの分。ピンの先が座標を指すので下の余白は要らない。
+  // ズームは整数でしか変わらないので、余白を広げるとスマホ (390x844) で 1 段引かれて日本が小さくなる。
+  const bounds = new google.maps.LatLngBounds();
+  for (const a of areas) if (a.marker) bounds.extend(a.marker.position);
+  if (!bounds.isEmpty()) map.fitBounds(bounds, { top: 40, right: 16, bottom: 2 * sheetOffsetY(), left: 16 });
   render();
 }
 
