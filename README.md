@@ -5,7 +5,7 @@ Google マップ公式のエリア別レストランリスト (「渋谷: トッ
 
 **<https://google-maps-restaurant-list-finder-bxnbzgrdda-an.a.run.app>**
 
-現在 **223 エリア / 667 リスト**を収録している。
+現在 **225 エリア / 673 リスト**を収録している。
 
 ## レストランリストとは
 
