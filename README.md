@@ -24,6 +24,9 @@ Google マップアプリでエリア名を検索し、下から出てくるシ�
 リストに載っている店の詳細を開くと、その店が入っているリストへのリンクが出るので、そこから辿ることもできる。
 いずれにせよ**エリア名か掲載店を先に知っていないと辿り着けない**。
 
+これとは別に、Google マップは 2026 年 10 月から年 1 回、世界の 10 都市を対象に [Fan-Favorite Dining](https://blog.google/intl/ja-jp/products/explore-get-answers/google-maps-fan-favorite-dining-list/) というリストを公開している。
+日本で対象になっているのは東京だけで、エリア別のリストとは作りが違うため、このページには収録せずリンクだけ載せておく: [Fan-Favorite Dining: Tokyo](https://maps.app.goo.gl/zshrHVFZxQiyWeqk7)。
+
 ## 何ができるか
 
 - **地図から探す。** エリアごとのピンをクリックすると、そのエリアの 3 種類のリスト (トップリスト / トレンド / 地元で人気) へのリンクが開く。
