@@ -34,7 +34,7 @@ lat が既に入っているエリアはスキップするので、中断して�
 オプション:
   --force     lat が既にあるエリアも取り直す (補正式を変えたときの入れ替え用)。
   --dry-run   Firestore に書かず、取得した値を表示するだけ。
-  --only NAME エリア名が NAME に一致するものだけ処理する (検証用、複数指定可)。
+  --only NAME... エリア名が NAME のどれかに一致するものだけ処理する (--only A B のように複数並べられる)。
 """
 
 import os
@@ -135,7 +135,13 @@ def fetch(url: str, default: tuple[str, ...] | None) -> tuple[str, str, str] | N
 def main() -> None:
     force = "--force" in sys.argv
     dry = "--dry-run" in sys.argv
-    only = {sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--only" and i + 1 < len(sys.argv)}
+    # --only の後に続く語は、次のオプションまで全てエリア名として拾う (--only A B も --only A --only B も通す)。
+    only, in_only = set(), False
+    for a in sys.argv[1:]:
+        if a.startswith("--"):
+            in_only = a == "--only"
+        elif in_only:
+            only.add(a)
 
     # エリアの代表 URL。トップリストがあればそれを、無ければ最初に見つかった 1 件を使う。
     # 併せて、既に座標が入っているエリアとその座標、座標の無いリストを持つエリアを拾う。

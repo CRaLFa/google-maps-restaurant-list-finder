@@ -7,7 +7,6 @@
 
 クリップボードが更新されないまま前のリストの URL を読んでしまう事故を防ぐため、
 コピー前に番兵文字列を書き込み、読み取り結果が番兵のままなら失敗として扱う。
-さらに既に記録済みの URL と一致した場合も失敗とする。
 結果は Firestore の lists へ 1 件ずつ書き込むので、中断しても再開できる。
 
 所在地は locations.py のテーブルから引く。
@@ -62,6 +61,39 @@ def dump():
             return xml
         time.sleep(1)
     return ""
+
+
+def wait_for(pred, timeout=10):
+    """pred(xml) が真になるまで画面をダンプし直し、(最後の xml, pred の値) を返す。
+
+    固定の sleep だと画面が早く出ても待ち続けるので、出た時点で先へ進むために使う。
+    dump は 1 回 2 秒ほどかかるので、間に sleep は挟まない。
+    """
+    end = time.time() + timeout
+    while True:
+        xml = dump()
+        hit = pred(xml)
+        if hit or time.time() >= end:
+            return xml, hit
+
+
+def clip_url(timeout=5):
+    """コピー後、番兵が書き換わるまでクリップボードを読み直し、(URL, 失敗理由) を返す。
+
+    共有 URL は共有するたびに別の短縮 URL になるので、記録済みの URL との照合では重複を防げない。
+    取得済みかどうかは呼び出し側がリスト名と所在地で判定する。
+    """
+    end = time.time() + timeout
+    val = clip_read()
+    while (not val or val == SENTINEL) and time.time() < end:
+        time.sleep(0.3)
+        val = clip_read()
+    if not val or val == SENTINEL:
+        return None, "クリップボードが更新されない"
+    urls = re.findall(r"https://maps\.app\.goo\.gl/[A-Za-z0-9]+", val)
+    if not urls:
+        return None, "URL 形式でない"
+    return urls[0], ""
 
 
 def center(bounds):
@@ -173,22 +205,18 @@ def ensure_list_screen(tries=4):
     return False
 
 
-def get_share_url(pt, known_urls):
+def get_share_url(pt):
     """1 件分の共有 URL を取得する。失敗したら (None, 理由) を返す。"""
     # コピー前に番兵を置き、クリップボードが確実に更新されたかを判定できるようにする。
     clip_write(SENTINEL)
 
     tap(pt)
-    time.sleep(2)
-    xml = dump()
-    share = find_text(xml, "リストを共有")
+    _xml, share = wait_for(lambda x: find_text(x, "リストを共有"), timeout=6)
     if not share:
         return None, "メニューが開かない"
 
     tap(share)
-    time.sleep(4)
-    xml = dump()
-    copy = find_text(xml, "クリップボードにコピー")
+    xml, copy = wait_for(lambda x: find_text(x, "クリップボードにコピー"), timeout=8)
     if copy is None:
         if "共有" not in xml:
             # 自分のリストは共有同意ダイアログが先に出る。フォロー中リストでは通常起きない。
@@ -196,9 +224,7 @@ def get_share_url(pt, known_urls):
             return None, "共有シートが開かない (自分のリストの可能性)"
         copy = COPY_FALLBACK
     tap(copy)
-    time.sleep(3)
-
-    val = clip_read()
+    url, reason = clip_url()
     # 「クリップボードにコピー」をタップすると共有シートは自動で閉じてリスト画面へ戻る。
     # ここで無条件に戻るキーを押すとボトムシートまで畳んでしまい、
     # 毎回 top から再構築する羽目になる。シートが残っている場合だけ閉じる。
@@ -206,16 +232,7 @@ def get_share_url(pt, known_urls):
     if "クリップボードにコピー" in xml or find_text(xml, "リストを共有"):
         key(4)
         time.sleep(1)
-
-    if val == SENTINEL or not val:
-        return None, "クリップボードが更新されない"
-    urls = re.findall(r"https://maps\.app\.goo\.gl/[A-Za-z0-9]+", val)
-    if not urls:
-        return None, "URL 形式でない"
-    if urls[0] in known_urls:
-        # 番兵は変わったが前と同じ URL が入っているケース (念のため)。
-        return None, f"URL が既出 ({urls[0]})"
-    return urls[0], ""
+    return url, reason
 
 
 def record(name, url):
@@ -231,12 +248,7 @@ def record(name, url):
 def main():
     # 端末の UI 上は同名の区を見分けられないため、
     # 名前が一致すれば取得済みとして扱う (所在地違いの重複を作らない)。
-    done = {}
-    urls_seen = set()
-    for r in store.all_lists():
-        done[r["name"]] = r.get("url")
-        if r.get("url"):
-            urls_seen.add(r["url"])
+    done = {r["name"]: r.get("url") for r in store.all_lists()}
     log(f"開始: 取得済み {len(done)} 件")
 
     # adb-clip が使えるか事前確認する。
@@ -286,10 +298,9 @@ def main():
         prev_names = None
         name, pt = todo[0]
         attempts[name] = attempts.get(name, 0) + 1
-        url, reason = get_share_url(pt, urls_seen)
+        url, reason = get_share_url(pt)
         if url and record(name, url):
             done[name] = url
-            urls_seen.add(url)
             got += 1
             log(f"[{len(done)}] {name}\t{url}")
         elif url:
